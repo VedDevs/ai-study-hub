@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, role, plan, aiUsageCount, lastAiUsageDate
+    //
+    // Collection: classes
+    // Fields: name, description
+    //
+    // Collection: subjects
+    // Fields: classId, name, description
+    //
+    // Collection: chapters
+    // Fields: subjectId, name, content, isPremium, order
+    //
+    // Collection: quizzes
+    // Fields: chapterId, questions
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "veddevs77@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'plan']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['user', 'admin'] &&
+             data.plan in ['free', 'pro'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'user';
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role && request.resource.data.plan == resource.data.plan) || 
+                   (isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points'])) ||
+                   (isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['badges'])) ||
+                   isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /chapters/{chapterId} {
+      allow read: if true; // Access control handled in frontend based on plan
+      allow write: if isAdmin();
+    }
+
+    match /quizzes/{quizId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /forum_posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.keys().hasAll(['authorId', 'authorName', 'title', 'content', 'createdAt', 'likes', 'commentCount']) &&
+        request.resource.data.title is string && request.resource.data.title.size() < 200 &&
+        request.resource.data.content is string && request.resource.data.content.size() < 5000;
+      allow update: if isAuthenticated() && (
+        // Allow liking
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])) ||
+        // Allow author to edit content
+        (resource.data.authorId == request.auth.uid && request.resource.data.authorId == resource.data.authorId) ||
+        // Allow system to update commentCount (simplified for now)
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+    }
+
+    match /forum_comments/{commentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.keys().hasAll(['postId', 'authorId', 'authorName', 'content', 'createdAt']) &&
+        request.resource.data.content is string && request.resource.data.content.size() < 2000;
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Application user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "plan": { "type": "string", "enum": ["free", "pro"] },
+        "aiUsageCount": { "type": "number" },
+        "lastAiUsageDate": { "type": "string", "format": "date" }
+      },
+      "required": ["uid", "email", "role", "plan"]
+    },
+    "Class": {
+      "title": "Class",
+      "description": "Educational class level",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Subject under a class",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["classId", "name"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Chapter under a subject",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "name": { "type": "string" },
+        "content": { "type": "string", "description": "Markdown content" },
+        "isPremium": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["subjectId", "name", "content"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Quiz for a chapter",
+      "type": "object",
+      "properties": {
+        "chapterId": { "type": "string" },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": { "type": "string" },
+              "options": { "type": "array", "items": { "type": "string" } },
+              "answer": { "type": "number", "description": "Index of correct option" }
+            }
+          }
+        }
+      },
+      "required": ["chapterId", "questions"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/classes/{classId}": {
+      "schema": "Class",
+      "description": "Class levels"
+    },
+    "/subjects/{subjectId}": {
+      "schema": "Subject",
+      "description": "Subjects"
+    },
+    "/chapters/{chapterId}": {
+      "schema": "Chapter",
+      "description": "Chapters"
+    },
+    "/quizzes/{quizId}": {
+      "schema": "Quiz",
+      "description": "Quizzes"
+    }
+  }
+}
